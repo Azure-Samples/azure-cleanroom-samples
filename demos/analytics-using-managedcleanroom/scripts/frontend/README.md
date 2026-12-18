@@ -9,7 +9,7 @@ deployment in `../bicep/`.
 
 | Phase | Surface | Tooling |
 |-------|---------|---------|
-| Create collaboration, enable workload, add collaborator (Steps 02) | ARM control plane (`management.azure.com`, `2026-09-30-preview`) | `../bicep/managed-cleanroom.bicep` + `../bicep/deploy-managed-cleanroom.ps1` |
+| Create collaboration, enable workload, add collaborator (Steps 02) | ARM control plane (`management.azure.com`, `2026-12-31-preview`) | `../bicep/managed-cleanroom.bicep` + `../bicep/deploy-managed-cleanroom.ps1` |
 | Provision storage/KV/MI, OIDC storage, data upload (Steps 04–06 helpers) | ARM + storage | `../04-*`, `../05-*`, `../06-*`, `../07-*`, `../08-*`, `../09-*` |
 | **Accept, publish, approve, run, monitor, results (Steps 03–12 REST)** | **Frontend / dataplane** (`...cleanroom.cloudapp.azure.net`, `2026-03-01-preview`) | **the scripts in this folder** |
 
@@ -226,7 +226,7 @@ See [Fast Setup Scripts](../README-SCRIPTS.md) for the complete examples:
 | One detailed run result, including events | `10-monitor-query.ps1 -JobId <id> -Once` |
 | Cancel a persistent failure/unwanted run | `09-cancel-query.ps1 -QueryName <name> -JobId <full-job-id>` |
 | Consent without republishing | `06-set-consent.ps1 -DocumentId <id> -ConsentAction` with `enable` or `disable` |
-| ARM show/health, enable, add, recover, delete-only | `../bicep/manage-collaboration.ps1 -Action <action>` |
+| ARM show/version/upgrade status, enable, add, upgrade, recover, delete-only | `../bicep/manage-collaboration.ps1 -Action <action>` |
 
 The reader supports `Collaborations` (`-ActiveOnly`), `Invitations`
 (`-PendingOnly`), `Collaborators`, `OidcKeys`, `Datasets`, `Dataset`, `Queries`,

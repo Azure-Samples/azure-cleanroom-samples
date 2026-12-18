@@ -51,7 +51,7 @@
     setup always recreates. Use manage-collaboration.ps1 for existing-resource actions.
 
 .PARAMETER apiVersion
-    Microsoft.CleanRoom ARM API version (default: 2026-09-30-preview).
+    Microsoft.CleanRoom ARM API version (default: 2026-12-31-preview).
 
 .PARAMETER subscription
     Optional subscription ID; defaults to the current Azure CLI account.
@@ -94,7 +94,7 @@ param(
 
     [switch]$deleteExistingCollab = $true,
 
-    [string]$apiVersion = "2026-09-30-preview",
+    [string]$apiVersion = "2026-12-31-preview",
 
     [string]$subscription,
 
@@ -113,8 +113,8 @@ $ErrorActionPreference = "Stop"
 if (-not $deleteExistingCollab) {
     throw "Fast setup always deletes and recreates existing collaborations. Use manage-collaboration.ps1 for existing-resource actions."
 }
-if ($apiVersion -ne "2026-09-30-preview") {
-    throw "This Bicep template uses 2026-09-30-preview; use the same API version for setup."
+if ($apiVersion -ne "2026-12-31-preview") {
+    throw "This Bicep template uses 2026-12-31-preview; use the same API version for setup."
 }
 if ($targetResourceConfiguration.ContainsKey("aksSku")) {
     $aksSku = $targetResourceConfiguration.aksSku

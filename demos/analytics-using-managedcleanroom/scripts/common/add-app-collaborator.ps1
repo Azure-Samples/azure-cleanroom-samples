@@ -31,7 +31,7 @@
     Tenant ID of the service principal.
 
 .PARAMETER apiVersion
-    ARM API version (default: 2026-09-30-preview).
+    ARM API version (default: 2026-12-31-preview).
 
 .PARAMETER NoWait
     Submit without waiting for the collaborator to appear on the resource.
@@ -61,7 +61,7 @@ param(
     [Parameter(Mandatory)]
     [string]$tenantId,
 
-    [string]$apiVersion = "2026-09-30-preview",
+    [string]$apiVersion = "2026-12-31-preview",
     [switch]$NoWait,
     [switch]$DryRun
 )

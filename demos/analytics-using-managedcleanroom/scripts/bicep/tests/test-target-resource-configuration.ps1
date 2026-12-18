@@ -30,6 +30,11 @@ function Invoke-Scenario {
         $command = $args -join " "
         $state.Calls.Add($command)
         $global:LASTEXITCODE = 0
+        if ($args[0] -eq "rest") {
+            $urlIndex = [Array]::IndexOf($args, "--url") + 1
+            Assert-Equal ($args[$urlIndex] -like "*?api-version=2026-12-31-preview") `
+                $true "ARM requests use the December API"
+        }
         switch -Wildcard ($command) {
             "account show *" { '{"id":"offline-test-subscription"}'; return }
             "group create *" { return }

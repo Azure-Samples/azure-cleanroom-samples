@@ -99,6 +99,10 @@ providing your own data and query.
 - [Appendix E: Query Structure Reference](#appendix-e-query-structure-reference)
 - [Appendix F: REST API Endpoint Reference](#appendix-f-rest-api-endpoint-reference)
 - [Appendix G: Collaboration Management](#appendix-g-collaboration-management)
+    - [Get Collaboration State and Versions](#get-collaboration-state-and-versions)
+    - [Upgrade to the Latest Available Version](#upgrade-to-the-latest-available-version)
+    - [Force Recover](#force-recover)
+    - [Delete Collaboration](#delete-collaboration)
 - [Appendix: App-Based Authentication (SPN)](#appendix-app-based-authentication-spn)
 
 ---
@@ -188,7 +192,7 @@ availability; these values are planning ceilings, not throughput guarantees.
 
 The examples below target the **production RP and frontend** in `westus`, with
 collaboration resources in `westus`. Choose a supported resource region where your
-subscription has sufficient quota. ARM requests use `2026-09-30-preview`;
+subscription has sufficient quota. ARM requests use `2026-12-31-preview`;
 the frontend API version is separate and remains `2026-03-01-preview`.
 
 ### 1.2 Terminal T1 (Owner) — Variables
@@ -215,7 +219,7 @@ $collabRg = "<collaboration-resource-group>"
 
 # ARM API
 $armEndpoint = "https://management.azure.com"
-$armApiVersion = "2026-09-30-preview"
+$armApiVersion = "2026-12-31-preview"
 $collabArmUrl = "$armEndpoint/subscriptions/$subscription/resourceGroups/$collabRg/providers/Microsoft.CleanRoom/Collaborations/$collabName"
 ```
 
@@ -1184,7 +1188,7 @@ Both are defined in the query segments. Edit the thresholds before publishing th
 ### ARM API (via `az rest`)
 
 Base: `https://management.azure.com`
-API version: `2026-09-30-preview`
+API version: `2026-12-31-preview`
 
 | Operation | Method | URL |
 |---|---|---|
@@ -1192,7 +1196,10 @@ API version: `2026-09-30-preview`
 | Show collaboration | GET | `.../providers/Microsoft.CleanRoom/Collaborations/{name}` |
 | Enable workload | POST | `.../Collaborations/{name}/enableWorkload` |
 | Add collaborator | POST | `.../Collaborations/{name}/addCollaborator` |
+| Upgrade to the latest service-available version | POST | `.../Collaborations/{name}/upgrade` |
+| Recover collaboration | POST | `.../Collaborations/{name}/recover` |
 | Get readonly kubeconfig | POST | `.../Collaborations/{name}/getReadonlyKubeConfig` |
+| Delete collaboration | DELETE | `.../Collaborations/{name}` |
 
 ### Frontend API (via `Invoke-RestMethod`)
 
@@ -1226,6 +1233,115 @@ query submission.
 ---
 
 ## Appendix G: Collaboration Management
+
+### Get Collaboration State and Versions
+
+Use the public ARM endpoint and the December API version configured in Step 1.2:
+
+```powershell
+az rest --method GET `
+        --url "$collabArmUrl`?api-version=$armApiVersion" `
+        --resource $armEndpoint `
+        --query "properties.{provisioningState:provisioningState,version:version,upgradeInfo:upgradeInfo,health:health}" `
+        -o json
+```
+
+The read-only `version` object reports the installed consortium and Analytics
+release identifiers. `analyticsWorkloadVersion` is present after Analytics is
+enabled. `upgradeInfo` describes the most recent upgrade attempt; it is absent
+before the first attempt (the projection above then shows `null`).
+
+The examples below use illustrative identifiers `release-a` and `release-b`;
+actual identifiers are supplied by the service. They are not values to pass in
+an upgrade request. A healthy collaboration before its first upgrade can return:
+
+```json
+{
+    "provisioningState": "Succeeded",
+    "version": {
+        "consortiumVersion": "release-a",
+        "analyticsWorkloadVersion": "release-a"
+    },
+    "upgradeInfo": null,
+    "health": { "healthState": "Ok", "healthIssues": [] }
+}
+```
+
+### Upgrade to the Latest Available Version
+
+The service selects the latest release available to this collaboration. Submit
+an empty JSON object; do not specify an image tag or target version. This action
+upgrades the existing collaboration instead of deleting and recreating it.
+
+Choose one submission method. For the raw ARM request:
+
+```powershell
+az rest --method POST `
+        --url "$collabArmUrl/upgrade`?api-version=$armApiVersion" `
+        --resource $armEndpoint `
+        --headers "Content-Type=application/json" `
+        --body '{}'
+```
+
+Alternatively, submit and wait for the ARM operation with the fast-run wrapper
+instead of issuing the POST above:
+
+```powershell
+.\scripts\bicep\manage-collaboration.ps1 `
+        -ResourceGroup $collabRg -CollaborationName $collabName `
+        -Subscription $subscription -Action Upgrade -TimeoutMinutes 60
+```
+
+The wrapper follows the operation tracking URL. `-NoWait` submits without
+waiting, and `-DryRun` previews without submitting. A timeout does not cancel
+the operation; inspect its status before retrying. Do not rerun destructive
+fast setup to upgrade an existing collaboration.
+
+Run the GET above while the upgrade is in progress. For example:
+
+```json
+{
+    "provisioningState": "Succeeded",
+    "version": {
+        "consortiumVersion": "release-a",
+        "analyticsWorkloadVersion": "release-a"
+    },
+    "upgradeInfo": {
+        "upgradeStatus": "upgrading",
+        "startedAt": "2026-12-18T10:00:00Z"
+    },
+    "health": { "healthState": "Ok", "healthIssues": [] }
+}
+```
+
+`provisioningState` can remain `Succeeded` during an upgrade. Use the submitted
+ARM operation and `upgradeInfo.upgradeStatus`, not provisioning state alone,
+to determine completion. Reported version identifiers can remain at the
+previous release until the terminal upgrade result is published.
+
+After the operation succeeds, the same GET shows the completed attempt and
+the new versions, with the same `startedAt` for that attempt:
+
+```json
+{
+    "provisioningState": "Succeeded",
+    "version": {
+        "consortiumVersion": "release-b",
+        "analyticsWorkloadVersion": "release-b"
+    },
+    "upgradeInfo": {
+        "upgradeStatus": "completed",
+        "startedAt": "2026-12-18T10:00:00Z"
+    },
+    "health": { "healthState": "Ok", "healthIssues": [] }
+}
+```
+
+If the collaboration is already on the service's current release, `/upgrade`
+succeeds as a no-op: versions and any existing completed `upgradeInfo` remain
+unchanged. If the operation fails or reports `upgradeStatus: "failed"`, inspect
+the operation error rather than assuming the upgrade completed or submitting
+the action repeatedly.
 
 ### Force Recover
 

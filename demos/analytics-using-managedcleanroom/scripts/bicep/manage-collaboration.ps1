@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-    Shows, enables, adds collaborators to, recovers, or deletes an existing collaboration.
+    Shows, enables, upgrades, adds collaborators to, recovers, or deletes an existing collaboration.
 .DESCRIPTION
-    Uses ARM 2026-09-30-preview. Mutations wait for completion unless -NoWait is
+    Uses ARM 2026-12-31-preview. Mutations wait for completion unless -NoWait is
     supplied. Delete never recreates the collaboration. Recovery is a last resort;
-    -ForceRecover sends forceRecover=true. -DryRun only previews requests.
+    -ForceRecover sends forceRecover=true. Upgrade selects the latest service-available
+    release and is a no-op when already current. -DryRun only previews requests.
 .PARAMETER Collaborators
     Emails or objects with userIdentifier, objectId and tenantId for SPNs.
 .PARAMETER TimeoutMinutes
@@ -15,11 +16,11 @@ param(
     [Parameter(Mandatory)][string]$ResourceGroup,
     [Parameter(Mandatory)][string]$CollaborationName,
     [Parameter(Mandatory)]
-    [ValidateSet("Show", "EnableWorkload", "AddCollaborator", "Recover", "Delete")]
+    [ValidateSet("Show", "EnableWorkload", "AddCollaborator", "Upgrade", "Recover", "Delete")]
     [string]$Action,
     [object[]]$Collaborators = @(),
     [string]$Subscription,
-    [string]$ApiVersion = "2026-09-30-preview",
+    [string]$ApiVersion = "2026-12-31-preview",
     [ValidateRange(1, 1440)][int]$TimeoutMinutes = 60,
     [switch]$ForceRecover,
     [switch]$NoWait,
@@ -51,6 +52,13 @@ switch ($Action) {
             Wait-Collaboration -Context $context -Description "collaboration deletion" `
                 -TimeoutMinutes $TimeoutMinutes -Deadline $deadline -AllowNotFound `
                 -Condition { param($c) $null -eq $c } | Out-Null
+        }
+    }
+    "Upgrade" {
+        Invoke-CollaborationOperation -Context $context -Action upgrade -Body @{} `
+            -TimeoutMinutes $TimeoutMinutes -NoWait:$NoWait
+        if (-not $DryRun -and -not $NoWait) {
+            Invoke-Collaboration -Context $context
         }
     }
     "Recover" {

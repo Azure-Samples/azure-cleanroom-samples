@@ -58,7 +58,7 @@ $deployParams = @{
 
 This is Bicep (declarative collaboration resource) + the ARM *action* steps
 (`enableWorkload`, `addCollaborator`). Runtime ~35 min. See [scripts/bicep/](bicep/).
-ARM uses `2026-09-30-preview`; frontend calls use `2026-03-01-preview`.
+ARM uses `2026-12-31-preview`; frontend calls use `2026-03-01-preview`.
 The only currently supported sizing is `Standard_D4ds_v5` with **3 nodes**.
 Both the script and Bicep reject larger configurations until support is expanded.
 Quota and regional capacity remain prerequisites, not guarantees made by these scripts.
@@ -71,8 +71,8 @@ have separate budgets. A complete clean setup can therefore take over an hour.
 The budget starts before submitting each operation; creation uses
 `az deployment group create --no-wait` and polls both deployment and collaboration
 state, so it does not hide a blocking creation wait before starting the timer.
-Recovery tracks the ARM operation URL, not `provisioningState`, which may remain
-`Succeeded` while recovery is still in progress.
+Recovery and upgrade track the ARM operation URL, not `provisioningState`, which
+may remain `Succeeded` while the operation is still in progress.
 
 The polling deadline is checked between Azure CLI requests; it is not a hard
 process-kill timeout on an individual network request. On timeout, Azure work
@@ -423,7 +423,8 @@ These are ARM operations, using the selected Azure subscription or an explicit
 ```powershell
 $armArgs = @{ ResourceGroup = $collabRg; CollaborationName = $collabName }
 $collab = .\scripts\bicep\manage-collaboration.ps1 @armArgs -Action Show
-$collab.properties.health | ConvertTo-Json -Depth 10
+$collab.properties | Select-Object provisioningState, version, upgradeInfo, health |
+    ConvertTo-Json -Depth 10
 .\scripts\bicep\manage-collaboration.ps1 @armArgs -Action EnableWorkload
 .\scripts\bicep\manage-collaboration.ps1 @armArgs -Action AddCollaborator `
     -Collaborators @("<northwind-email>")
@@ -431,6 +432,24 @@ $collab.properties.health | ConvertTo-Json -Depth 10
 .\scripts\frontend\12-get-readonly-kubeconfig.ps1 @armArgs -OutFile ".\readonly.kubeconfig"
 .\scripts\12-open-grafana-dashboard.ps1 -KubeConfigPath ".\readonly.kubeconfig"
 ```
+
+To upgrade an existing collaboration to the latest release available from the
+service, use the explicit management action. This does not run destructive setup:
+
+```powershell
+.\scripts\bicep\manage-collaboration.ps1 @armArgs -Action Upgrade -TimeoutMinutes 60
+```
+
+The action submits an empty JSON object and waits by default; `-NoWait` submits
+only and `-DryRun` previews the request. The service chooses the target version.
+An already-current collaboration succeeds as a no-op. Use `-Action Show` to inspect
+`properties.version` and `properties.upgradeInfo` during and after the operation.
+The status changes from `upgrading` to `completed` for a successful upgrade,
+with the same `startedAt`; provisioning state alone is not a completion signal.
+Before the first upgrade, `upgradeInfo` may be absent. See the
+[GET response examples](../README-API.md#upgrade-to-the-latest-available-version)
+for in-progress and completed states. A failed or timed-out operation should be
+inspected before any retry.
 
 Use recovery only as a last resort; deletion permanently removes the collaboration
 and its associated resources. Neither is an automatic response to a query failure:
@@ -461,11 +480,3 @@ $app = @{
 
 `common/add-app-collaborator.ps1` also accepts `-AppClientId`, `-ObjectId` and
 `-TenantId`. SPNs auto-activate and need no invitation acceptance.
-
-## Offline validation
-
-These target-configuration tests mock Azure CLI; they do not deploy or run queries:
-
-```powershell
-.\scripts\bicep\tests\test-target-resource-configuration.ps1
-```

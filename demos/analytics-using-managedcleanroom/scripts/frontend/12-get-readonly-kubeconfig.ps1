@@ -23,7 +23,7 @@
     Path to write the decoded kubeconfig (default: ./readonly.kubeconfig).
 
 .PARAMETER apiVersion
-    Microsoft.CleanRoom ARM API version (default: 2026-09-30-preview).
+    Microsoft.CleanRoom ARM API version (default: 2026-12-31-preview).
 
 .EXAMPLE
     ./12-get-readonly-kubeconfig.ps1 -resourceGroup cr-collab-rg -collaborationName collab1
@@ -33,7 +33,7 @@ param(
     [Parameter(Mandatory)][string]$collaborationName,
     [string]$OutFile = "./readonly.kubeconfig",
     [string]$Subscription,
-    [string]$apiVersion = "2026-09-30-preview",
+    [string]$apiVersion = "2026-12-31-preview",
     [switch]$DryRun
 )
 
@@ -43,7 +43,7 @@ $context = Get-CollaborationContext -ResourceGroup $resourceGroup `
     -CollaborationName $collaborationName -Subscription $Subscription `
     -ApiVersion $apiVersion -DryRun:$DryRun
 
-$kc = Invoke-Collaboration -Context $context -Method POST -Action getReadonlyKubeConfig
+$kc = Invoke-Collaboration -Context $context -Method POST -Action getReadonlyKubeConfig -Body @{}
 if ($DryRun) {
     Write-Host "[DRY-RUN] Would decode kubeconfig and write to $OutFile"
     return

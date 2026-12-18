@@ -28,7 +28,7 @@ function Get-CollaborationContext {
         [Parameter(Mandatory)][string]$ResourceGroup,
         [Parameter(Mandatory)][string]$CollaborationName,
         [string]$Subscription,
-        [string]$ApiVersion = "2026-09-30-preview",
+        [string]$ApiVersion = "2026-12-31-preview",
         [switch]$DryRun
     )
 

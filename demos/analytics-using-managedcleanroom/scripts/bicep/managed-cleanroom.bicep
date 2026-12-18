@@ -92,7 +92,7 @@ param collaborators array = []
 //   { location, properties: { resourceLocation, collaborators[] } })
 // -----------------------------------------------------------------------------
 #disable-next-line BCP081
-resource collaboration 'Microsoft.CleanRoom/collaborations@2026-09-30-preview' = {
+resource collaboration 'Microsoft.CleanRoom/collaborations@2026-12-31-preview' = {
   name: collaborationName
   location: location
   properties: {
